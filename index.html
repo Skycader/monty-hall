@@ -1,0 +1,1554 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>MONTY HALL // PARADOX ENGINE</title>
+    <link
+      href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;600;900&family=Share+Tech+Mono&display=swap"
+      rel="stylesheet"
+    />
+    <style>
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      :root {
+        --c: #00f5ff;
+        --m: #ff0080;
+        --y: #f0ff00;
+        --g: #00ff88;
+        --bg: #020810;
+        --bg2: #050d18;
+        --pan: #07111f;
+        --dim: #0e1e30;
+        --txt: #8ab4d4;
+        --brt: #c8e0f8;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        background: var(--bg);
+        color: var(--txt);
+        font-family: "Share Tech Mono", monospace;
+        min-height: 100vh;
+        overflow-x: hidden;
+        position: relative;
+      }
+
+      /* animated grid bg */
+      body::before {
+        content: "";
+        position: fixed;
+        inset: 0;
+        background-image:
+          linear-gradient(rgba(0, 245, 255, 0.03) 1px, transparent 1px),
+          linear-gradient(90deg, rgba(0, 245, 255, 0.03) 1px, transparent 1px);
+        background-size: 40px 40px;
+        pointer-events: none;
+        z-index: 0;
+      }
+
+      /* scanlines */
+      body::after {
+        content: "";
+        position: fixed;
+        inset: 0;
+        background: repeating-linear-gradient(
+          0deg,
+          transparent 0,
+          transparent 3px,
+          rgba(0, 0, 0, 0.12) 3px,
+          rgba(0, 0, 0, 0.12) 4px
+        );
+        pointer-events: none;
+        z-index: 9999;
+      }
+
+      /* corner brackets */
+      .crnr {
+        position: fixed;
+        width: 50px;
+        height: 50px;
+        border-color: rgba(0, 245, 255, 0.25);
+        border-style: solid;
+        z-index: 100;
+        pointer-events: none;
+      }
+      .crnr.tl {
+        top: 8px;
+        left: 8px;
+        border-width: 2px 0 0 2px;
+      }
+      .crnr.tr {
+        top: 8px;
+        right: 8px;
+        border-width: 2px 2px 0 0;
+      }
+      .crnr.bl {
+        bottom: 8px;
+        left: 8px;
+        border-width: 0 0 2px 2px;
+      }
+      .crnr.br {
+        bottom: 8px;
+        right: 8px;
+        border-width: 0 2px 2px 0;
+      }
+
+      .wrap {
+        max-width: 1000px;
+        margin: 0 auto;
+        padding: 16px 16px 60px;
+        position: relative;
+        z-index: 1;
+      }
+
+      /* ─── HEADER ─── */
+      header {
+        text-align: center;
+        padding: 28px 0 16px;
+      }
+
+      .ttl {
+        font-family: "Orbitron", sans-serif;
+        font-size: clamp(26px, 6vw, 58px);
+        font-weight: 900;
+        color: var(--c);
+        text-shadow:
+          0 0 8px var(--c),
+          0 0 25px rgba(0, 245, 255, 0.45),
+          0 0 60px rgba(0, 245, 255, 0.2);
+        letter-spacing: 8px;
+        position: relative;
+        display: inline-block;
+      }
+
+      .ttl::before,
+      .ttl::after {
+        content: attr(data-t);
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+        opacity: 0;
+        pointer-events: none;
+      }
+      .ttl::before {
+        color: var(--m);
+      }
+      .ttl::after {
+        color: var(--y);
+      }
+
+      .ttl.glitch::before {
+        animation: gA 0.28s steps(2) forwards;
+        clip-path: polygon(0 10%, 100% 10%, 100% 45%, 0 45%);
+      }
+      .ttl.glitch::after {
+        animation: gB 0.28s steps(2) 0.1s forwards;
+        clip-path: polygon(0 58%, 100% 58%, 100% 82%, 0 82%);
+      }
+
+      @keyframes gA {
+        0% {
+          transform: translate(-4px, 0);
+          opacity: 0.8;
+        }
+        50% {
+          transform: translate(4px, 0);
+          opacity: 0.5;
+        }
+        100% {
+          transform: translate(0);
+          opacity: 0;
+        }
+      }
+      @keyframes gB {
+        0% {
+          transform: translate(4px, 1px);
+          opacity: 0.7;
+        }
+        50% {
+          transform: translate(-3px, -1px);
+          opacity: 0.4;
+        }
+        100% {
+          transform: translate(0);
+          opacity: 0;
+        }
+      }
+
+      .sub1 {
+        font-size: 9px;
+        color: var(--m);
+        letter-spacing: 5px;
+        margin-top: 10px;
+        opacity: 0.65;
+      }
+      .sub2 {
+        font-size: 12px;
+        color: var(--txt);
+        margin-top: 6px;
+        opacity: 0.7;
+      }
+
+      /* ─── PANELS ─── */
+      .pnl {
+        background: var(--pan);
+        border: 1px solid var(--dim);
+        padding: 20px;
+        margin: 10px 0;
+        position: relative;
+      }
+      .pnl-tag {
+        position: absolute;
+        top: -9px;
+        left: 14px;
+        background: var(--bg);
+        padding: 0 8px;
+        font-size: 9px;
+        letter-spacing: 3px;
+      }
+      .pnl.tc {
+        border-top: 2px solid var(--c);
+      }
+      .pnl.tc .pnl-tag {
+        color: var(--c);
+      }
+      .pnl.tm {
+        border-top: 2px solid var(--m);
+      }
+      .pnl.tm .pnl-tag {
+        color: var(--m);
+      }
+      .pnl.ty {
+        border-top: 2px solid var(--y);
+      }
+      .pnl.ty .pnl-tag {
+        color: var(--y);
+      }
+
+      /* ─── CONFIG ─── */
+      .cfg-row {
+        display: flex;
+        align-items: center;
+        gap: 14px;
+        flex-wrap: wrap;
+      }
+
+      .cfg-lbl {
+        font-family: "Orbitron", sans-serif;
+        font-size: 11px;
+        color: var(--c);
+        letter-spacing: 2px;
+        white-space: nowrap;
+      }
+
+      .cnt-big {
+        font-family: "Orbitron", sans-serif;
+        font-size: 44px;
+        font-weight: 900;
+        color: var(--y);
+        text-shadow:
+          0 0 20px var(--y),
+          0 0 40px rgba(240, 255, 0, 0.3);
+        min-width: 72px;
+        text-align: right;
+        line-height: 1;
+        transition: text-shadow 0.3s;
+      }
+
+      .sl-wrap {
+        flex: 1;
+        min-width: 160px;
+      }
+
+      input[type="range"] {
+        width: 100%;
+        -webkit-appearance: none;
+        height: 3px;
+        background: var(--dim);
+        outline: none;
+        cursor: pointer;
+        border-radius: 2px;
+      }
+      input[type="range"]::-webkit-slider-runnable-track {
+        background: linear-gradient(
+          to right,
+          var(--c) var(--pct, 3%),
+          var(--dim) var(--pct, 3%)
+        );
+        height: 3px;
+        border-radius: 2px;
+      }
+      input[type="range"]::-webkit-slider-thumb {
+        -webkit-appearance: none;
+        width: 16px;
+        height: 16px;
+        border-radius: 50%;
+        background: var(--c);
+        box-shadow:
+          0 0 8px var(--c),
+          0 0 18px rgba(0, 245, 255, 0.35);
+        margin-top: -6px;
+        cursor: pointer;
+        transition: transform 0.15s;
+      }
+      input[type="range"]:hover::-webkit-slider-thumb {
+        transform: scale(1.35);
+      }
+
+      .sl-labels {
+        display: flex;
+        justify-content: space-between;
+        font-size: 9px;
+        color: var(--dim);
+        margin-top: 5px;
+        letter-spacing: 1px;
+      }
+
+      .prob-row {
+        display: flex;
+        gap: 10px;
+        margin-top: 16px;
+        flex-wrap: wrap;
+      }
+
+      .pc {
+        flex: 1;
+        min-width: 100px;
+        background: var(--bg2);
+        border: 1px solid var(--dim);
+        padding: 11px;
+        text-align: center;
+        position: relative;
+        overflow: hidden;
+      }
+      .pc::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: currentColor;
+        opacity: 0.03;
+        pointer-events: none;
+      }
+
+      .pc-lbl {
+        font-size: 8px;
+        letter-spacing: 2px;
+        opacity: 0.5;
+        margin-bottom: 5px;
+      }
+      .pc-val {
+        font-family: "Orbitron", sans-serif;
+        font-size: clamp(17px, 2.8vw, 24px);
+        font-weight: 700;
+        transition: text-shadow 0.3s;
+      }
+      .pc.stay {
+        color: var(--m);
+      }
+      .pc.stay .pc-val {
+        color: var(--m);
+        text-shadow: 0 0 10px rgba(255, 0, 128, 0.5);
+      }
+      .pc.sw {
+        color: var(--g);
+      }
+      .pc.sw .pc-val {
+        color: var(--g);
+        text-shadow: 0 0 10px rgba(0, 255, 136, 0.5);
+      }
+      .pc.ratio {
+        color: var(--y);
+      }
+      .pc.ratio .pc-val {
+        color: var(--y);
+        text-shadow: 0 0 10px rgba(240, 255, 0, 0.5);
+      }
+
+      /* ─── PHASE BAR ─── */
+      .phase {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        background: var(--pan);
+        border: 1px solid var(--dim);
+        padding: 11px 16px;
+        margin: 8px 0;
+      }
+      .pdot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--c);
+        box-shadow: 0 0 8px var(--c);
+        flex-shrink: 0;
+        animation: blink 1.3s infinite;
+      }
+      @keyframes blink {
+        0%,
+        100% {
+          opacity: 1;
+        }
+        50% {
+          opacity: 0.15;
+        }
+      }
+
+      #ptxt {
+        font-family: "Orbitron", sans-serif;
+        font-size: 12px;
+        color: var(--c);
+        letter-spacing: 2px;
+      }
+
+      /* ─── DOORS WRAPPER ─── */
+      .doors-wrap {
+        background: var(--bg2);
+        border: 1px solid var(--dim);
+        padding: 10px;
+        max-height: 520px;
+        overflow-y: auto;
+        overflow-x: hidden;
+        scrollbar-width: thin;
+        scrollbar-color: var(--c) var(--bg);
+        margin: 8px 0;
+        position: relative;
+      }
+      .doors-wrap::-webkit-scrollbar {
+        width: 5px;
+      }
+      .doors-wrap::-webkit-scrollbar-track {
+        background: var(--bg);
+      }
+      .doors-wrap::-webkit-scrollbar-thumb {
+        background: var(--c);
+        border-radius: 3px;
+      }
+
+      #dgrid {
+        display: grid;
+        gap: 7px;
+        align-items: start;
+      }
+
+      /* ─── DOOR CARD ─── */
+      .door {
+        perspective: 600px;
+        position: relative;
+        user-select: none;
+      }
+
+      /* Aspect ratio via padding hack */
+      .door::before {
+        content: "";
+        display: block;
+        padding-bottom: 148%;
+      }
+
+      .d-inner {
+        position: absolute;
+        inset: 0;
+        transform-style: preserve-3d;
+        transition: transform 0.42s cubic-bezier(0.42, 0, 0.58, 1);
+        will-change: transform;
+      }
+
+      .door.flipped .d-inner {
+        transform: rotateY(180deg);
+      }
+
+      .d-front,
+      .d-back {
+        position: absolute;
+        inset: 0;
+        backface-visibility: hidden;
+        -webkit-backface-visibility: hidden;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid var(--dim);
+        background: var(--pan);
+        overflow: hidden;
+      }
+
+      /* decorative corner cuts on front */
+      .d-front::before,
+      .d-front::after {
+        content: "";
+        position: absolute;
+        width: 10px;
+        height: 10px;
+        border-color: rgba(0, 245, 255, 0.12);
+        border-style: solid;
+      }
+      .d-front::before {
+        top: 4px;
+        left: 4px;
+        border-width: 1px 0 0 1px;
+      }
+      .d-front::after {
+        bottom: 4px;
+        right: 4px;
+        border-width: 0 1px 1px 0;
+      }
+
+      .d-back {
+        transform: rotateY(180deg);
+        background: var(--pan);
+      }
+
+      /* ── door state styles ── */
+      .door.ds-closed .d-front {
+        border-color: #12203a;
+      }
+      .door.ds-sel .d-front {
+        border-color: var(--c);
+        box-shadow:
+          0 0 12px rgba(0, 245, 255, 0.3),
+          inset 0 0 12px rgba(0, 245, 255, 0.04);
+      }
+
+      .door.ds-dp .d-front {
+        border-color: var(--c);
+        border-width: 2px;
+        animation: pc 1.6s infinite;
+      }
+      .door.ds-dr .d-front {
+        border-color: var(--m);
+        border-width: 2px;
+        animation: pm 1.6s infinite;
+      }
+
+      @keyframes pc {
+        0%,
+        100% {
+          box-shadow: 0 0 8px var(--c);
+        }
+        50% {
+          box-shadow:
+            0 0 28px var(--c),
+            0 0 55px rgba(0, 245, 255, 0.25);
+        }
+      }
+      @keyframes pm {
+        0%,
+        100% {
+          box-shadow: 0 0 8px var(--m);
+        }
+        50% {
+          box-shadow:
+            0 0 28px var(--m),
+            0 0 55px rgba(255, 0, 128, 0.25);
+        }
+      }
+
+      .door.ds-rev .d-back {
+        background: #020508;
+        border-color: #0a1520;
+      }
+      .door.ds-win .d-back {
+        background: #08090a;
+        border-color: var(--y);
+        box-shadow:
+          0 0 18px rgba(240, 255, 0, 0.35),
+          inset 0 0 16px rgba(240, 255, 0, 0.04);
+      }
+      .door.ds-lose .d-back {
+        background: #0c0006;
+        border-color: var(--m);
+        box-shadow: 0 0 12px rgba(255, 0, 128, 0.25);
+      }
+      .door.ds-end .d-back {
+        border-color: #101e2a;
+      }
+
+      /* cursor */
+      .door.iam {
+        cursor: pointer;
+      }
+      .door.iam.ds-closed:hover .d-front {
+        border-color: rgba(0, 245, 255, 0.5);
+        box-shadow: 0 0 12px rgba(0, 245, 255, 0.2);
+      }
+      .door.iam.ds-dp:hover .d-front,
+      .door.iam.ds-dr:hover .d-front {
+        filter: brightness(1.25);
+      }
+
+      /* door number & labels */
+      .d-num {
+        font-family: "Orbitron", sans-serif;
+        font-weight: 600;
+        color: var(--brt);
+        font-size: clamp(8px, 1.4vw, 14px);
+        line-height: 1;
+      }
+      .d-tag {
+        font-size: clamp(5px, 0.8vw, 8px);
+        letter-spacing: 1px;
+        margin-top: 3px;
+        opacity: 0.75;
+        text-align: center;
+      }
+      .door.ds-dp .d-tag {
+        color: var(--c);
+      }
+      .door.ds-dr .d-tag {
+        color: var(--m);
+      }
+
+      /* back content */
+      .d-ico {
+        font-size: clamp(14px, 2.6vw, 30px);
+        line-height: 1;
+      }
+      .door.ds-rev .d-ico {
+        opacity: 0.32;
+        filter: grayscale(0.6);
+      }
+      .door.ds-win .d-ico {
+        filter: drop-shadow(0 0 8px gold);
+      }
+      .door.ds-lose .d-ico {
+        filter: drop-shadow(0 0 6px var(--m));
+      }
+      .door.ds-end .d-ico {
+        opacity: 0.45;
+      }
+
+      .d-blbl {
+        font-size: clamp(5px, 0.7vw, 8px);
+        letter-spacing: 1px;
+        margin-top: 2px;
+        opacity: 0.35;
+      }
+
+      /* ─── ACTION BUTTONS ─── */
+      .acts {
+        display: flex;
+        gap: 12px;
+        justify-content: center;
+        margin: 10px 0;
+        flex-wrap: wrap;
+      }
+
+      .btn {
+        font-family: "Orbitron", sans-serif;
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 3px;
+        padding: 13px 28px;
+        border: 2px solid currentColor;
+        background: transparent;
+        cursor: pointer;
+        position: relative;
+        overflow: hidden;
+        transition: all 0.2s;
+      }
+      .btn::before {
+        content: "";
+        position: absolute;
+        inset: 0;
+        background: currentColor;
+        opacity: 0;
+        transition: opacity 0.2s;
+      }
+      .btn:hover::before {
+        opacity: 0.08;
+      }
+      .btn:active {
+        transform: scale(0.96);
+      }
+
+      .btn.bstay {
+        color: var(--m);
+      }
+      .btn.bstay:hover {
+        box-shadow: 0 0 25px rgba(255, 0, 128, 0.4);
+      }
+      .btn.bsw {
+        color: var(--g);
+      }
+      .btn.bsw:hover {
+        box-shadow: 0 0 25px rgba(0, 255, 136, 0.4);
+      }
+      .btn.bnext {
+        color: var(--c);
+      }
+      .btn.bnext:hover {
+        box-shadow: 0 0 25px rgba(0, 245, 255, 0.4);
+      }
+      .btn.bauto {
+        color: var(--y);
+        font-size: 11px;
+        padding: 10px 16px;
+        letter-spacing: 2px;
+      }
+      .btn.bauto:hover {
+        box-shadow: 0 0 20px rgba(240, 255, 0, 0.3);
+      }
+      .btn.breset {
+        color: var(--txt);
+        font-size: 10px;
+        padding: 10px 14px;
+        letter-spacing: 1px;
+        border-color: var(--dim);
+      }
+      .btn.breset:hover {
+        border-color: var(--txt);
+      }
+
+      /* ─── RESULT ─── */
+      #rpnl {
+        display: none;
+        padding: 24px;
+        text-align: center;
+        border: 2px solid var(--dim);
+        background: var(--pan);
+        margin: 10px 0;
+        animation: fadeUp 0.4s ease;
+      }
+      @keyframes fadeUp {
+        from {
+          opacity: 0;
+          transform: translateY(-8px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+
+      #rpnl.rw {
+        border-color: var(--y);
+        box-shadow: 0 0 40px rgba(240, 255, 0, 0.12);
+      }
+      #rpnl.rl {
+        border-color: var(--m);
+        box-shadow: 0 0 30px rgba(255, 0, 128, 0.1);
+      }
+
+      .r-hl {
+        font-family: "Orbitron", sans-serif;
+        font-size: clamp(16px, 3.5vw, 30px);
+        font-weight: 900;
+        letter-spacing: 4px;
+        margin-bottom: 8px;
+      }
+      #rpnl.rw .r-hl {
+        color: var(--y);
+        text-shadow: 0 0 18px var(--y);
+      }
+      #rpnl.rl .r-hl {
+        color: var(--m);
+        text-shadow: 0 0 14px var(--m);
+      }
+
+      .r-sub {
+        font-size: 11px;
+        color: var(--txt);
+        letter-spacing: 0.5px;
+        margin-bottom: 18px;
+        line-height: 1.7;
+      }
+
+      /* ─── STATS ─── */
+      .sg {
+        display: grid;
+        grid-template-columns: 1fr 1fr 1fr;
+        gap: 14px;
+        margin-bottom: 16px;
+      }
+
+      .sc {
+        background: var(--bg2);
+        border: 1px solid var(--dim);
+        padding: 14px;
+        text-align: center;
+      }
+      .sc-lbl {
+        font-size: 8px;
+        letter-spacing: 2px;
+        opacity: 0.45;
+        margin-bottom: 5px;
+      }
+      .sc-num {
+        font-family: "Orbitron", sans-serif;
+        font-size: clamp(18px, 3vw, 28px);
+        font-weight: 700;
+        line-height: 1;
+        margin-bottom: 4px;
+      }
+      .sc-pct {
+        font-size: 10px;
+        margin-bottom: 8px;
+        min-height: 14px;
+      }
+
+      .sbar {
+        height: 3px;
+        background: var(--dim);
+        border-radius: 2px;
+        overflow: visible;
+        position: relative;
+      }
+      .sfill {
+        height: 3px;
+        border-radius: 2px;
+        transition: width 0.65s cubic-bezier(0.4, 0, 0.2, 1);
+        width: 0%;
+      }
+
+      /* theory line marker on bar */
+      .tline {
+        position: absolute;
+        top: -3px;
+        width: 2px;
+        height: 9px;
+        background: rgba(255, 255, 255, 0.35);
+        transform: translateX(-50%);
+        transition: left 0.3s;
+        pointer-events: none;
+      }
+      .tline-lbl {
+        position: absolute;
+        top: -16px;
+        font-size: 7px;
+        color: rgba(255, 255, 255, 0.3);
+        transform: translateX(-50%);
+        white-space: nowrap;
+      }
+
+      .sc.sst .sc-num {
+        color: var(--m);
+      }
+      .sc.sst .sc-pct {
+        color: rgba(255, 0, 128, 0.6);
+      }
+      .sc.sst .sfill {
+        background: var(--m);
+      }
+      .sc.ssw .sc-num {
+        color: var(--g);
+      }
+      .sc.ssw .sc-pct {
+        color: rgba(0, 255, 136, 0.6);
+      }
+      .sc.ssw .sfill {
+        background: var(--g);
+      }
+      .sc.stot .sc-num {
+        color: var(--c);
+      }
+      .sc.stot .sc-pct {
+        color: rgba(0, 245, 255, 0.5);
+      }
+      .sc.stot .sfill {
+        background: var(--c);
+      }
+
+      .auto-row {
+        display: flex;
+        gap: 10px;
+        justify-content: center;
+        flex-wrap: wrap;
+        margin-top: 4px;
+      }
+
+      /* ─── WHY PANEL ─── */
+      .why {
+        font-size: 11.5px;
+        line-height: 1.9;
+        color: var(--txt);
+        text-align: center;
+        padding: 4px 0;
+      }
+      .why strong {
+        color: var(--c);
+        font-weight: normal;
+      }
+      .why .hl-m {
+        color: var(--m);
+      }
+      .why .hl-g {
+        color: var(--g);
+      }
+
+      /* ─── FOOTER ─── */
+      footer {
+        text-align: center;
+        padding: 18px;
+        font-size: 8.5px;
+        color: #152030;
+        letter-spacing: 3px;
+      }
+
+      /* ─── RESPONSIVE ─── */
+      @media (max-width: 540px) {
+        .sg {
+          grid-template-columns: 1fr 1fr;
+        }
+        .sc.stot {
+          grid-column: span 2;
+        }
+        .prob-row {
+          gap: 7px;
+        }
+      }
+      @media (max-width: 370px) {
+        .sg {
+          grid-template-columns: 1fr;
+        }
+        .sc.stot {
+          grid-column: span 1;
+        }
+      }
+    </style>
+  </head>
+
+  <body>
+    <div class="crnr tl"></div>
+    <div class="crnr tr"></div>
+    <div class="crnr bl"></div>
+    <div class="crnr br"></div>
+
+    <div class="wrap">
+      <header>
+        <h1 class="ttl" data-t="MONTY HALL">MONTY HALL</h1>
+        <div class="sub1">
+          PARADOX ENGINE // QUANTUM PROBABILITY SIMULATOR v2.0
+        </div>
+        <div class="sub2">The math is real. Your brain is lying to you.</div>
+      </header>
+
+      <!-- ── CONFIG ── -->
+      <div class="pnl tc">
+        <div class="pnl-tag">CONFIGURATION</div>
+        <div class="cfg-row">
+          <div class="cfg-lbl">DOORS:</div>
+          <div class="cnt-big" id="cnt-big">3</div>
+          <div class="sl-wrap">
+            <input type="range" id="dslider" min="3" max="100" value="3" />
+            <div class="sl-labels">
+              <span>3</span><span>25</span><span>50</span><span>75</span
+              ><span>100</span>
+            </div>
+          </div>
+        </div>
+        <div class="prob-row">
+          <div class="pc stay">
+            <div class="pc-lbl">STAY WIN CHANCE</div>
+            <div class="pc-val" id="pv-stay">33.3%</div>
+          </div>
+          <div class="pc sw">
+            <div class="pc-val" id="pv-sw">66.7%</div>
+            <div class="pc-lbl">SWITCH WIN CHANCE</div>
+          </div>
+          <div class="pc ratio">
+            <div class="pc-lbl">SWITCH ADVANTAGE</div>
+            <div class="pc-val" id="pv-ratio">2×</div>
+          </div>
+        </div>
+      </div>
+
+      <!-- ── PHASE BAR ── -->
+      <div class="phase">
+        <div class="pdot" id="pdot"></div>
+        <div id="ptxt">SELECT A DOOR TO BEGIN</div>
+      </div>
+
+      <!-- ── DOORS ── -->
+      <div class="doors-wrap" id="dwrap">
+        <div id="dgrid"></div>
+      </div>
+
+      <!-- ── STAY / SWITCH ── -->
+      <div class="acts" id="acts" style="display: none">
+        <button class="btn bstay" id="btn-stay">⚡ STAY</button>
+        <button class="btn bsw" id="btn-sw">🔀 SWITCH</button>
+      </div>
+
+      <!-- ── RESULT ── -->
+      <div id="rpnl">
+        <div class="r-hl" id="r-hl"></div>
+        <div class="r-sub" id="r-sub"></div>
+        <button class="btn bnext" onclick="initGame()">▶ NEXT ROUND</button>
+      </div>
+
+      <!-- ── STATS ── -->
+      <div class="pnl tm" style="margin-top: 18px">
+        <div class="pnl-tag">STATISTICS</div>
+        <div class="sg">
+          <div class="sc sst">
+            <div class="sc-lbl">STAY WINS</div>
+            <div class="sc-num" id="ss-w">0</div>
+            <div class="sc-pct" id="ss-p">—</div>
+            <div class="sbar">
+              <div class="sfill" id="sf-stay"></div>
+              <div class="tline" id="tl-s">
+                <div class="tline-lbl" id="tll-s"></div>
+              </div>
+            </div>
+          </div>
+          <div class="sc ssw">
+            <div class="sc-lbl">SWITCH WINS</div>
+            <div class="sc-num" id="sw-w">0</div>
+            <div class="sc-pct" id="sw-p">—</div>
+            <div class="sbar">
+              <div class="sfill" id="sf-sw"></div>
+              <div class="tline" id="tl-sw">
+                <div class="tline-lbl" id="tll-sw"></div>
+              </div>
+            </div>
+          </div>
+          <div class="sc stot">
+            <div class="sc-lbl">TOTAL GAMES</div>
+            <div class="sc-num" id="st-tot">0</div>
+            <div class="sc-pct" id="st-sub">—</div>
+            <div class="sbar">
+              <div class="sfill" id="sf-tot"></div>
+            </div>
+          </div>
+        </div>
+        <div class="auto-row">
+          <button class="btn bauto" onclick="autoSim(50)">⚡ 50 ROUNDS</button>
+          <button class="btn bauto" onclick="autoSim(200)">
+            ⚡ 200 ROUNDS
+          </button>
+          <button class="btn bauto" onclick="autoSim(1000)">
+            ⚡ 1000 ROUNDS
+          </button>
+          <button class="btn breset" onclick="resetStats()">RESET</button>
+        </div>
+      </div>
+
+      <!-- ── WHY ── -->
+      <div class="pnl ty" style="margin-top: 10px">
+        <div class="pnl-tag">THE MATH</div>
+        <div class="why">
+          Your initial pick has a <strong>1/N</strong> chance of being the
+          car.<br />
+          The host <em>always knows</em> and
+          <em>never reveals the car</em>.<br />
+          After opening N−2 goat doors, all
+          <strong class="hl-g">(N−1)/N</strong> probability<br />
+          flows into the single remaining door.<br />
+          <span class="hl-m">3 doors → switch wins 66.7%</span> &nbsp;|&nbsp;
+          <strong>100 doors → switch wins 99%</strong>
+        </div>
+      </div>
+
+      <footer>
+        MONTY HALL PARADOX // P(WIN|SWITCH) = (N−1)/N // P(WIN|STAY) = 1/N //
+        CLAUDE SONNET
+      </footer>
+    </div>
+
+    <script>
+      // ══════════════════════════════════════════════
+      //  AUDIO ENGINE
+      // ══════════════════════════════════════════════
+      let _ac = null;
+      const ctx = () => {
+        if (!_ac)
+          _ac = new (window.AudioContext || window.webkitAudioContext)();
+        if (_ac.state === "suspended") _ac.resume();
+        return _ac;
+      };
+
+      function tn(freq, dur, type = "sine", vol = 0.16, when = null) {
+        try {
+          const c = ctx(),
+            t = when ?? c.currentTime;
+          const o = c.createOscillator(),
+            g = c.createGain();
+          o.connect(g);
+          g.connect(c.destination);
+          o.type = type;
+          o.frequency.setValueAtTime(freq, t);
+          g.gain.setValueAtTime(vol, t);
+          g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+          o.start(t);
+          o.stop(t + dur + 0.01);
+        } catch (e) {}
+      }
+
+      function sClick() {
+        tn(1100, 0.038, "square", 0.11);
+      }
+      function sSelect() {
+        const c = ctx(),
+          n = c.currentTime;
+        tn(330, 0.07, "sine", 0.14, n);
+        tn(495, 0.07, "sine", 0.14, n + 0.06);
+        tn(660, 0.14, "sine", 0.19, n + 0.12);
+      }
+      function sReveal() {
+        tn(400 + Math.random() * 600, 0.1, "sawtooth", 0.05);
+      }
+      function sBurst() {
+        try {
+          const c = ctx(),
+            n = c.currentTime;
+          const o = c.createOscillator(),
+            g = c.createGain(),
+            f = c.createBiquadFilter();
+          f.type = "bandpass";
+          f.frequency.value = 700;
+          o.connect(f);
+          f.connect(g);
+          g.connect(c.destination);
+          o.type = "sawtooth";
+          o.frequency.setValueAtTime(900, n);
+          o.frequency.exponentialRampToValueAtTime(80, n + 0.55);
+          g.gain.setValueAtTime(0.14, n);
+          g.gain.exponentialRampToValueAtTime(0.0001, n + 0.55);
+          o.start(n);
+          o.stop(n + 0.6);
+        } catch (e) {}
+      }
+      function sWin() {
+        const c = ctx(),
+          n = c.currentTime;
+        [523, 659, 784, 1047, 1319, 1568].forEach((f, i) =>
+          tn(f, 0.32, "sine", 0.2, n + i * 0.07),
+        );
+      }
+      function sLose() {
+        const c = ctx(),
+          n = c.currentTime;
+        [370, 310, 250, 195].forEach((f, i) =>
+          tn(f, 0.22, "sawtooth", 0.17, n + i * 0.09),
+        );
+      }
+
+      // ══════════════════════════════════════════════
+      //  GAME STATE
+      // ══════════════════════════════════════════════
+      let N = 3;
+      let doors = []; // { id, hasCar, state }
+      let carIdx = -1;
+      let pick = -1;
+      let alt = -1; // the remaining door after host reveals
+      let phase = "IDLE";
+      let stats = { sw: 0, sn: 0, ww: 0, wn: 0 }; // stay-wins/total, switch-wins/total
+
+      function initGame() {
+        N = +document.getElementById("dslider").value;
+        doors = Array.from({ length: N }, (_, i) => ({
+          id: i,
+          hasCar: false,
+          state: "closed",
+        }));
+        carIdx = rnd(N);
+        doors[carIdx].hasCar = true;
+        pick = alt = -1;
+        phase = "SELECTING";
+
+        hide("acts");
+        hide("rpnl");
+        renderAll();
+        setPhase("SELECT A DOOR TO BEGIN", "c");
+        glitchTitle();
+      }
+
+      function onDoorClick(id) {
+        if (phase === "SELECTING" && doors[id].state === "closed")
+          return doSelect(id);
+        if (phase !== "DECIDING") return;
+        if (id === pick) return decide(true);
+        if (id === alt) return decide(false);
+      }
+
+      function doSelect(id) {
+        sSelect();
+        phase = "REVEALING";
+        pick = id;
+        doors[id].state = "sel";
+        setPhase("SCANNING PROBABILITY SPACE...", "y");
+        updateDoor(id);
+        setTimeout(doReveal, 360);
+      }
+
+      function doReveal() {
+        // which door does host keep?
+        if (pick === carIdx) {
+          const goats = doors.filter((d) => !d.hasCar && d.id !== pick);
+          alt = goats[rnd(goats.length)].id;
+        } else {
+          alt = carIdx;
+        }
+
+        const toRev = doors
+          .filter((d) => d.id !== pick && d.id !== alt)
+          .map((d) => d.id);
+        if (!toRev.length) {
+          enterDecide();
+          return;
+        }
+
+        const gap = N > 60 ? 12 : N > 25 ? 40 : N > 10 ? 100 : 180;
+
+        toRev.forEach((did, i) => {
+          setTimeout(() => {
+            doors[did].state = "rev";
+            updateDoor(did);
+            if (N <= 8 || i === 0 || i % Math.max(1, Math.floor(N / 7)) === 0)
+              sReveal();
+          }, i * gap);
+        });
+
+        setTimeout(enterDecide, toRev.length * gap + 280);
+      }
+
+      function enterDecide() {
+        sBurst();
+        phase = "DECIDING";
+        doors[pick].state = "dp";
+        doors[alt].state = "dr";
+        updateDoor(pick);
+        updateDoor(alt);
+        setPhase("▶ STAY WITH YOUR DOOR  OR  SWITCH?", "m");
+        show("acts");
+        // scroll pick into view
+        const el = document.getElementById("d" + pick);
+        if (el) el.scrollIntoView({ behavior: "smooth", block: "nearest" });
+      }
+
+      function decide(stay) {
+        if (phase !== "DECIDING") return;
+        sClick();
+        hide("acts");
+        phase = "RESULT";
+
+        const final = stay ? pick : alt;
+        const other = stay ? alt : pick;
+        const won = doors[final].hasCar;
+
+        if (stay) {
+          stats.sn++;
+          if (won) stats.sw++;
+        } else {
+          stats.wn++;
+          if (won) stats.ww++;
+        }
+
+        setTimeout(() => {
+          if (won) {
+            doors[final].state = "win";
+            doors[other].state = "end";
+          } else {
+            doors[final].state = "lose";
+            doors[other].state = "win"; // show what you missed
+          }
+          updateDoor(final);
+          updateDoor(other);
+          if (won) sWin();
+          else sLose();
+          setTimeout(() => {
+            showResult(won, stay);
+            updateStats();
+          }, 560);
+        }, 180);
+      }
+
+      function showResult(won, stayed) {
+        const p = document.getElementById("rpnl");
+        const hl = document.getElementById("r-hl");
+        const sb = document.getElementById("r-sub");
+        const sp = (100 / N).toFixed(1);
+        const wp = (((N - 1) / N) * 100).toFixed(1);
+
+        p.className = won ? "rw" : "rl";
+        hl.textContent =
+          won && stayed
+            ? "YOU STAYED — AND WON!"
+            : won && !stayed
+              ? "YOU SWITCHED — AND WON!"
+              : !won && stayed
+                ? "YOU STAYED — AND LOST."
+                : "YOU SWITCHED — AND LOST.";
+
+        sb.textContent =
+          won && stayed
+            ? `LUCKY! Staying only wins ${sp}% with ${N} doors. You defied the odds!`
+            : won && !stayed
+              ? `OPTIMAL PLAY. Switching wins ${wp}% of the time with ${N} doors. The math worked.`
+              : !won && stayed
+                ? `PREDICTED. Staying loses ${(100 - +sp).toFixed(1)}% of the time. Switch next time.`
+                : `UNLUCKY! Switching still wins ${wp}% of the time. The math was on your side.`;
+
+        show("rpnl");
+      }
+
+      // ══════════════════════════════════════════════
+      //  RENDERING
+      // ══════════════════════════════════════════════
+      const DS = {
+        closed: "ds-closed",
+        sel: "ds-sel",
+        dp: "ds-dp",
+        dr: "ds-dr",
+        rev: "ds-rev",
+        win: "ds-win",
+        lose: "ds-lose",
+        end: "ds-end",
+      };
+
+      function doorSize() {
+        if (N <= 4) return 130;
+        if (N <= 8) return 108;
+        if (N <= 14) return 90;
+        if (N <= 24) return 76;
+        if (N <= 40) return 64;
+        if (N <= 65) return 55;
+        return 47;
+      }
+
+      function renderAll() {
+        const g = document.getElementById("dgrid");
+        const sz = doorSize();
+        g.style.gridTemplateColumns = `repeat(auto-fill, minmax(${sz}px, 1fr))`;
+        g.innerHTML = "";
+        doors.forEach((d) => g.appendChild(mkDoor(d)));
+      }
+
+      function mkDoor(d) {
+        const { id, hasCar, state } = d;
+        const flipped = ["rev", "win", "lose", "end"].includes(state);
+        const iam =
+          (phase === "SELECTING" && state === "closed") ||
+          (phase === "DECIDING" && (state === "dp" || state === "dr"));
+
+        const pad = N >= 100 ? 3 : N >= 10 ? 2 : 1;
+        const num = String(id + 1).padStart(pad, "0");
+        const tag =
+          state === "dp"
+            ? "[ YOUR PICK ]"
+            : state === "dr"
+              ? "[ SWITCH? ]"
+              : "";
+
+        let ico = "🐐",
+          blbl = "GOAT";
+        if (state === "win") {
+          ico = "🚗";
+          blbl = "JACKPOT!";
+        } else if (state === "end" && hasCar) {
+          ico = "🚗";
+          blbl = "CAR";
+        } else if (state === "lose") {
+          ico = "🐐";
+          blbl = "GOAT";
+        } else if (state === "rev") {
+          ico = "🐐";
+          blbl = "GOAT";
+        }
+
+        const div = document.createElement("div");
+        div.className = `door ${DS[state] || "ds-closed"}${flipped ? " flipped" : ""}${iam ? " iam" : ""}`;
+        div.id = "d" + id;
+        div.dataset.id = id;
+
+        div.innerHTML = `<div class="d-inner">
+    <div class="d-front">
+      <div class="d-num">${num}</div>
+      ${tag ? `<div class="d-tag">${tag}</div>` : ""}
+    </div>
+    <div class="d-back">
+      <div class="d-ico">${ico}</div>
+      <div class="d-blbl">${blbl}</div>
+    </div>
+  </div>`;
+
+        return div;
+      }
+
+      function updateDoor(id) {
+        const old = document.getElementById("d" + id);
+        if (!old) return;
+        old.replaceWith(mkDoor(doors[id]));
+      }
+
+      // ══════════════════════════════════════════════
+      //  STATS
+      // ══════════════════════════════════════════════
+      function updateStats() {
+        const tot = stats.sn + stats.wn;
+        const sp = stats.sn > 0 ? (stats.sw / stats.sn) * 100 : 0;
+        const wp = stats.wn > 0 ? (stats.ww / stats.wn) * 100 : 0;
+
+        setText("ss-w", stats.sw);
+        setText("sw-w", stats.ww);
+        setText("st-tot", tot);
+        setText("ss-p", stats.sn > 0 ? sp.toFixed(1) + "% WIN RATE" : "—");
+        setText("sw-p", stats.wn > 0 ? wp.toFixed(1) + "% WIN RATE" : "—");
+        setText(
+          "st-sub",
+          tot > 0 ? `${stats.sn} stay  /  ${stats.wn} switch` : "—",
+        );
+
+        setW("sf-stay", sp);
+        setW("sf-sw", wp);
+        setW("sf-tot", tot > 0 ? Math.min(tot * 0.1, 100) : 0);
+
+        // theory marker positions
+        const ts = (100 / N).toFixed(1),
+          tw = (((N - 1) / N) * 100).toFixed(1);
+        const tls = document.getElementById("tl-s");
+        const tlsw = document.getElementById("tl-sw");
+        if (tls) {
+          tls.style.left = ts + "%";
+          document.getElementById("tll-s").textContent = ts + "%";
+        }
+        if (tlsw) {
+          tlsw.style.left = tw + "%";
+          document.getElementById("tll-sw").textContent = tw + "%";
+        }
+      }
+
+      function resetStats() {
+        stats = { sw: 0, sn: 0, ww: 0, wn: 0 };
+        updateStats();
+        sClick();
+      }
+
+      // ══════════════════════════════════════════════
+      //  AUTO SIMULATE
+      // ══════════════════════════════════════════════
+      function autoSim(total) {
+        const each = Math.floor(total / 2);
+        for (let i = 0; i < each; i++) {
+          simOne(true);
+          simOne(false);
+        }
+        updateStats();
+        sSelect();
+        initGame();
+      }
+
+      function simOne(stay) {
+        const car = rnd(N);
+        const p = rnd(N);
+        let rem;
+        if (p === car) {
+          const goats = Array.from({ length: N }, (_, i) => i).filter(
+            (i) => i !== p,
+          );
+          rem = goats[rnd(goats.length)];
+        } else rem = car;
+        const won = (stay ? p : rem) === car;
+        if (stay) {
+          stats.sn++;
+          if (won) stats.sw++;
+        } else {
+          stats.wn++;
+          if (won) stats.ww++;
+        }
+      }
+
+      // ══════════════════════════════════════════════
+      //  SLIDER
+      // ══════════════════════════════════════════════
+      function onSlider() {
+        const sl = document.getElementById("dslider");
+        N = +sl.value;
+        const pct = ((N - 3) / (100 - 3)) * 100;
+        sl.style.setProperty("--pct", pct + "%");
+
+        setText("cnt-big", N);
+        setText("pv-stay", (100 / N).toFixed(1) + "%");
+        setText("pv-sw", (((N - 1) / N) * 100).toFixed(1) + "%");
+        setText("pv-ratio", N - 1 + "×");
+
+        // highlight big number when extreme
+        const big = document.getElementById("cnt-big");
+        if (N >= 90)
+          big.style.textShadow =
+            "0 0 30px var(--y), 0 0 60px rgba(240,255,0,.4)";
+        else big.style.textShadow = "0 0 20px var(--y)";
+
+        initGame();
+      }
+
+      document.getElementById("dslider").addEventListener("input", onSlider);
+
+      // ══════════════════════════════════════════════
+      //  EVENT DELEGATION
+      // ══════════════════════════════════════════════
+      document.getElementById("dgrid").addEventListener("click", (e) => {
+        const door = e.target.closest(".door.iam");
+        if (door) onDoorClick(+door.dataset.id);
+      });
+      document
+        .getElementById("btn-stay")
+        .addEventListener("click", () => decide(true));
+      document
+        .getElementById("btn-sw")
+        .addEventListener("click", () => decide(false));
+
+      // ══════════════════════════════════════════════
+      //  UTILS
+      // ══════════════════════════════════════════════
+      const rnd = (n) => Math.floor(Math.random() * n);
+      const show = (id) => {
+        const e = document.getElementById(id);
+        if (e) e.style.display = "";
+      };
+      const hide = (id) => {
+        const e = document.getElementById(id);
+        if (e) e.style.display = "none";
+      };
+      const setText = (id, v) => {
+        const e = document.getElementById(id);
+        if (e) e.textContent = v;
+      };
+      const setW = (id, p) => {
+        const e = document.getElementById(id);
+        if (e) e.style.width = p + "%";
+      };
+
+      function setPhase(text, col) {
+        const cs = {
+          c: "var(--c)",
+          m: "var(--m)",
+          y: "var(--y)",
+          g: "var(--g)",
+        };
+        const c = cs[col] || cs.c;
+        const t = document.getElementById("ptxt");
+        const d = document.getElementById("pdot");
+        t.textContent = text;
+        t.style.color = c;
+        d.style.background = c;
+        d.style.boxShadow = `0 0 8px ${c}`;
+      }
+
+      function glitchTitle() {
+        const h = document.querySelector(".ttl");
+        h.classList.remove("glitch");
+        void h.offsetWidth;
+        h.classList.add("glitch");
+        setTimeout(() => h.classList.remove("glitch"), 500);
+      }
+
+      // ══════════════════════════════════════════════
+      //  BOOT
+      // ══════════════════════════════════════════════
+      onSlider();
+      // init theory markers
+      updateStats();
+    </script>
+  </body>
+</html>
